@@ -73,6 +73,9 @@ test.describe('IronPulse Fitness E2E Browser Tests', () => {
 
     await page.getByRole('button', { name: 'Progress & Weight' }).click();
     await expect(page.getByPlaceholder('Weight (kg)')).toBeVisible();
+    await page.getByPlaceholder('Weight (kg)').fill('74.5');
+    await page.getByRole('button', { name: 'Log Weight' }).click();
+    await expect(page.getByText('Weight logged')).toBeVisible({ timeout: 5000 });
 
     await page.getByRole('button', { name: 'Class Bookings' }).click();
     await expect(page.getByText('Available Fitness Classes')).toBeVisible();
