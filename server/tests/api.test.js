@@ -100,4 +100,68 @@ describe('IronPulse Fitness API & Security Tests', () => {
     expect(okRes.status).toBe(201);
     expect(okRes.body.inquiry.type).toBe('GYM_TOUR');
   });
+
+  it('Enforces RBAC: Receptionist & Trainer cannot access Admin-only finance/dashboard', async () => {
+    const recLogin = await request(app).post('/api/auth/login').send({ email: 'reception1@ironpulse.fit', password: 'Demo@2026' });
+    const trainerLogin = await request(app).post('/api/auth/login').send({ email: 'trainer1@ironpulse.fit', password: 'Demo@2026' });
+
+    const recExpenses = await request(app).get('/api/finance/expenses').set('Authorization', `Bearer ${recLogin.body.token}`);
+    expect(recExpenses.status).toBe(403);
+
+    const trainerAdmin = await request(app).get('/api/comm/dashboard/admin').set('Authorization', `Bearer ${trainerLogin.body.token}`);
+    expect(trainerAdmin.status).toBe(403);
+  });
+
+  it('Full Equipment CRUD + Maintenance workflow works end-to-end', async () => {
+    const adminLogin = await request(app).post('/api/auth/login').send({ email: 'admin@ironpulse.fit', password: 'Demo@2026' });
+    const token = adminLogin.body.token;
+
+    const createRes = await request(app).post('/api/equipment').set('Authorization', `Bearer ${token}`).send({
+      name: 'Test Squat Rack',
+      category: 'Strength',
+      condition: 'GOOD',
+      location: 'Zone A',
+    });
+    expect(createRes.status).toBe(201);
+    const eqId = createRes.body.equipment.id;
+
+    const editRes = await request(app).put(`/api/equipment/${eqId}`).set('Authorization', `Bearer ${token}`).send({
+      condition: 'EXCELLENT',
+    });
+    expect(editRes.status).toBe(200);
+    expect(editRes.body.equipment.condition).toBe('EXCELLENT');
+
+    const maintRes = await request(app).post(`/api/equipment/${eqId}/maintenance`).set('Authorization', `Bearer ${token}`).send({
+      issue: 'Routine bolt tightening',
+      status: 'RESOLVED',
+    });
+    expect(maintRes.status).toBe(201);
+
+    const delRes = await request(app).delete(`/api/equipment/${eqId}`).set('Authorization', `Bearer ${token}`);
+    expect(delRes.status).toBe(200);
+  });
+
+  it('Expense CRUD and CSV/PDF financial report exports work for Admin', async () => {
+    const adminLogin = await request(app).post('/api/auth/login').send({ email: 'admin@ironpulse.fit', password: 'Demo@2026' });
+    const token = adminLogin.body.token;
+
+    const expRes = await request(app).post('/api/finance/expenses').set('Authorization', `Bearer ${token}`).send({
+      title: 'Test Utility Bill',
+      category: 'UTILITIES',
+      amount: 120.5,
+    });
+    expect(expRes.status).toBe(201);
+    const expId = expRes.body.expense.id;
+
+    const csvRes = await request(app).get('/api/finance/reports/csv').set('Authorization', `Bearer ${token}`);
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.text).toContain('Type,Date,Reference/Title');
+
+    const pdfRes = await request(app).get('/api/finance/reports/pdf').set('Authorization', `Bearer ${token}`);
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+
+    const delRes = await request(app).delete(`/api/finance/expenses/${expId}`).set('Authorization', `Bearer ${token}`);
+    expect(delRes.status).toBe(200);
+  });
 });
