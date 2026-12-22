@@ -76,11 +76,12 @@ All demo accounts use the password: **`Demo@2026`**
 
 ---
 
-## Contributors & Collaboration
+## Development Team
 
-- **Repository Owner**: [`tharakai844-del`](https://github.com/tharakai844-del)
-- **Collaborator**: [`Thasu11-hue`](https://github.com/Thasu11-hue)
-- **Repository**: `ironpulse-fitness`
+- **Imesh Tharaka** ([`tharakai844-del`](https://github.com/tharakai844-del)) — *Repository Owner*
+  - Initial full-stack architecture, PostgreSQL/Prisma schema & seed data, REST APIs, RBAC, QR attendance, PDF/CSV financial reporting, and 4 role-based portals.
+- **Samadhi W C M T P** ([`Thasu11-hue`](https://github.com/Thasu11-hue)) — *Collaborator*
+  - Frontend form & navigation accessibility improvements (`AuthPages.jsx`, `Navbar.jsx`) and DB-backed inquiry integration tests (`api.test.js`) via PR #1.
 
 ### Collaborative Development Plan
 1. **Branching**: `main` is protected for verified releases. Both contributors work on feature branches (e.g., `feat/admin-analytics`, `feat/member-workouts`).
