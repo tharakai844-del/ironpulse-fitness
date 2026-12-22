@@ -24,6 +24,10 @@ test.describe('IronPulse Fitness E2E Browser Tests', () => {
 
     await page.getByRole('button', { name: 'Members' }).click();
     await expect(page.getByPlaceholder('Search members by name, email, or ID...')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit' }).first().click();
+    await page.getByPlaceholder('Fitness Goal').fill('Strength & Endurance');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Member updated successfully')).toBeVisible({ timeout: 5000 });
 
     await page.getByRole('button', { name: 'Staff & Trainers' }).click();
     await expect(page.getByRole('button', { name: 'Add Staff / Trainer' })).toBeVisible();

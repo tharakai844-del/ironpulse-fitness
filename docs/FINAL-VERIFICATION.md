@@ -10,7 +10,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Public Website & Inquiries | `GET /api/public/*`, `POST /api/public/inquiries` | `Home.jsx`, `PublicPages.jsx` | PostgreSQL `Inquiry` | Verified (Test + Browser) |
 | Auth & RBAC (4 Roles) | `POST /api/auth/login`, `authorize()` | `AuthPages.jsx`, `ProtectedRoute.jsx` | PostgreSQL `User` | Verified (Test + Browser) |
-| Admin Member Management | `GET/POST/PUT /api/members` | `AdminPortal.jsx` | PostgreSQL `Member` | Implemented & Tested |
+| Admin Member Management | `GET/POST/PUT /api/members` | `AdminPortal.jsx` (Add, Edit, Trainer Assign, Renew, Activate/Deactivate) | PostgreSQL `Member` | Verified (Playwright E2E + DB) |
 | Staff & Trainer Management | `GET/POST/PATCH /api/staff` | `AdminPortal.jsx` | PostgreSQL `Staff`/`Trainer` | Implemented & Tested |
 | Financials, Expenses & PDF/CSV | `GET/POST/DELETE /api/finance/*` | `AdminPortal.jsx`, `ReceptionistPortal.jsx` | PostgreSQL `Payment`/`Expense` | Verified (Test + Browser) |
 | QR & Manual Attendance | `POST /api/attendance/check-in` | `ReceptionistPortal.jsx`, `MemberPortal.jsx` | PostgreSQL `Attendance` | Implemented & Tested |
