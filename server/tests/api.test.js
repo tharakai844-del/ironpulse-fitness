@@ -82,4 +82,22 @@ describe('IronPulse Fitness API & Security Tests', () => {
     expect(adminDash.status).toBe(200);
     expect(adminDash.body.stats.totalMembers).toBeGreaterThanOrEqual(30);
   });
+
+  it('POST /api/public/inquiries validates input and persists inquiry', async () => {
+    const badRes = await request(app).post('/api/public/inquiries').send({
+      name: 'A',
+      email: 'invalid',
+      message: 'hi',
+    });
+    expect(badRes.status).toBe(400);
+
+    const okRes = await request(app).post('/api/public/inquiries').send({
+      name: 'Test Visitor',
+      email: 'visitor@example.com',
+      type: 'GYM_TOUR',
+      message: 'Would like to schedule a tour this week.',
+    });
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.inquiry.type).toBe('GYM_TOUR');
+  });
 });
