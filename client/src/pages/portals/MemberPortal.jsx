@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QrCode, Dumbbell, Calendar, CreditCard, TrendingUp, Bell } from 'lucide-react';
+import { QrCode, Dumbbell, Calendar, CreditCard, TrendingUp, Bell, CheckCircle2, FileText } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import PortalLayout from '../../components/PortalLayout';
 import api from '../../services/api';
@@ -19,22 +19,97 @@ export default function MemberPortal() {
   const [plans, setPlans] = useState([]);
   const [progress, setProgress] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [availableClasses, setAvailableClasses] = useState([]);
   const [payments, setPayments] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [weightInput, setWeightInput] = useState('');
+  const [toast, setToast] = useState('');
 
-  useEffect(() => {
+  const notify = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  const loadAll = () => {
     api.get('/members/me/card').then((r) => setCardData(r.data)).catch(() => {});
     api.get('/workouts/plans').then((r) => setPlans(r.data.plans || [])).catch(() => {});
     api.get('/workouts/progress').then((r) => setProgress(r.data.records || [])).catch(() => {});
     api.get('/classes/my-bookings').then((r) => setBookings(r.data.bookings || [])).catch(() => {});
+    api.get('/public/classes').then((r) => setAvailableClasses(r.data.classes || [])).catch(() => {});
     api.get('/finance/my-payments').then((r) => setPayments(r.data.payments || [])).catch(() => {});
     api.get('/comm/notifications').then((r) => setNotifications(r.data.notifications || [])).catch(() => {});
+  };
+
+  useEffect(() => {
+    loadAll();
   }, []);
+
+  const handleLogWeight = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/workouts/progress', { weightKg: Number(weightInput) });
+      setWeightInput('');
+      notify('Weight logged');
+      loadAll();
+    } catch {
+      notify('Failed to log weight');
+    }
+  };
+
+  const handleCompleteWorkout = async (planId) => {
+    try {
+      await api.post(`/workouts/plans/${planId}/complete`, { notes: 'Completed via Member Portal' });
+      notify('Workout logged as completed!');
+      loadAll();
+    } catch {
+      notify('Failed to log workout');
+    }
+  };
+
+  const handleBookClass = async (classId) => {
+    try {
+      const nextSession = new Date(Date.now() + 86400000).toISOString();
+      await api.post(`/classes/${classId}/book`, { sessionDate: nextSession });
+      notify('Class booked!');
+      loadAll();
+    } catch (err) {
+      notify(err.response?.data?.message || 'Booking failed');
+    }
+  };
+
+  const handleCancelBooking = async (bookingId) => {
+    try {
+      await api.patch(`/classes/bookings/${bookingId}/cancel`);
+      notify('Booking cancelled');
+      loadAll();
+    } catch {
+      notify('Failed to cancel booking');
+    }
+  };
+
+  const downloadReceipt = (id, receiptNumber) => {
+    const token = localStorage.getItem('ironpulse_token');
+    const url = `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/finance/payments/${id}/receipt`;
+    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.blob())
+      .then((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `receipt-${receiptNumber}.pdf`;
+        a.click();
+      });
+  };
 
   const activeSub = cardData?.member?.subscriptions?.[0];
 
   return (
     <PortalLayout title="Member Portal" navItems={navItems} activeTab={activeTab} setActiveTab={setActiveTab}>
+      {toast && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-4 py-2.5 text-sm text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" /> {toast}
+        </div>
+      )}
+
       {activeTab === 'card' && (
         <div className="grid gap-6 md:grid-cols-2">
           <div className="rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 to-zinc-950 p-6">
@@ -66,10 +141,15 @@ export default function MemberPortal() {
       {activeTab === 'workouts' && (
         <div className="space-y-4">
           {plans.map((p) => (
-            <div key={p.id} className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-              <h3 className="text-lg font-bold text-white">{p.title}</h3>
-              <p className="text-xs text-zinc-400">Coach: {p.trainer?.user?.firstName} {p.trainer?.user?.lastName}</p>
-              {p.nutritionNotes && <p className="mt-2 text-xs text-emerald-400">Nutrition: {p.nutritionNotes}</p>}
+            <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+              <div>
+                <h3 className="text-lg font-bold text-white">{p.title}</h3>
+                <p className="text-xs text-zinc-400">Coach: {p.trainer?.user?.firstName} {p.trainer?.user?.lastName}</p>
+                {p.nutritionNotes && <p className="mt-2 text-xs text-emerald-400">Nutrition: {p.nutritionNotes}</p>}
+              </div>
+              <button onClick={() => handleCompleteWorkout(p.id)} className="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700">
+                Mark Completed
+              </button>
             </div>
           ))}
           {plans.length === 0 && <p className="text-sm text-zinc-400">No workout plans assigned yet.</p>}
@@ -77,30 +157,64 @@ export default function MemberPortal() {
       )}
 
       {activeTab === 'progress' && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
-          <h3 className="mb-4 font-bold text-white">Weight Progress (kg)</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={progress.map((r) => ({ date: new Date(r.recordedAt).toLocaleDateString(), weight: Number(r.weightKg) }))}>
-                <XAxis dataKey="date" stroke="#a1a1aa" fontSize={12} />
-                <YAxis stroke="#a1a1aa" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a' }} />
-                <Line type="monotone" dataKey="weight" stroke="#dc2626" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
+        <div className="space-y-5">
+          <form onSubmit={handleLogWeight} className="flex max-w-sm gap-3 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+            <input required type="number" step="0.1" placeholder="Weight (kg)" value={weightInput} onChange={(e) => setWeightInput(e.target.value)} className="flex-1 rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+            <button type="submit" className="rounded bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700">Log Weight</button>
+          </form>
+
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+            <h3 className="mb-4 font-bold text-white">Weight Progress (kg)</h3>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={progress.map((r) => ({ date: new Date(r.recordedAt).toLocaleDateString(), weight: Number(r.weightKg) }))}>
+                  <XAxis dataKey="date" stroke="#a1a1aa" fontSize={12} />
+                  <YAxis stroke="#a1a1aa" fontSize={12} />
+                  <Tooltip contentStyle={{ backgroundColor: '#18181b', borderColor: '#27272a' }} />
+                  <Line type="monotone" dataKey="weight" stroke="#dc2626" strokeWidth={2} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       )}
 
       {activeTab === 'classes' && (
-        <div className="space-y-3">
-          {bookings.map((b) => (
-            <div key={b.id} className="flex justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm">
-              <span className="font-semibold text-white">{b.fitnessClass?.title}</span>
-              <span className="text-zinc-400">{new Date(b.sessionDate).toLocaleDateString()} • {b.status}</span>
+        <div className="space-y-6">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <h3 className="mb-3 font-bold text-white">Available Fitness Classes</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {availableClasses.map((c) => (
+                <div key={c.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 text-sm">
+                  <div>
+                    <p className="font-semibold text-white">{c.title}</p>
+                    <p className="text-xs text-zinc-400">{c.scheduleDay} {c.startTime} • {c.location}</p>
+                  </div>
+                  <button onClick={() => handleBookClass(c.id)} className="rounded bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700">
+                    Book
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
-          {bookings.length === 0 && <p className="text-sm text-zinc-400">No class bookings yet.</p>}
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="font-bold text-white">My Bookings</h3>
+            {bookings.map((b) => (
+              <div key={b.id} className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-sm">
+                <div>
+                  <span className="font-semibold text-white">{b.fitnessClass?.title}</span>
+                  <span className="ml-2 text-xs text-zinc-400">{new Date(b.sessionDate).toLocaleDateString()} • {b.status}</span>
+                </div>
+                {b.status === 'CONFIRMED' && (
+                  <button onClick={() => handleCancelBooking(b.id)} className="rounded border border-zinc-700 px-2.5 py-1 text-xs text-red-400 hover:border-red-500">
+                    Cancel
+                  </button>
+                )}
+              </div>
+            ))}
+            {bookings.length === 0 && <p className="text-sm text-zinc-400">No class bookings yet.</p>}
+          </div>
         </div>
       )}
 
@@ -112,7 +226,12 @@ export default function MemberPortal() {
                 <p className="font-semibold text-white">{p.receiptNumber}</p>
                 <p className="text-xs text-zinc-400">{new Date(p.paidAt).toLocaleDateString()} • {p.method}</p>
               </div>
-              <span className="font-bold text-emerald-400">${Number(p.amount).toFixed(2)}</span>
+              <div className="flex items-center gap-3">
+                <span className="font-bold text-emerald-400">${Number(p.amount).toFixed(2)}</span>
+                <button onClick={() => downloadReceipt(p.id, p.receiptNumber)} className="inline-flex items-center gap-1 rounded border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:border-red-500">
+                  <FileText className="h-3.5 w-3.5" /> PDF
+                </button>
+              </div>
             </div>
           ))}
           {payments.length === 0 && <p className="text-sm text-zinc-400">No payment records found.</p>}

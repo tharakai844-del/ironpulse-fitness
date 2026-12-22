@@ -53,4 +53,33 @@ router.post('/:id/maintenance', authenticate, authorize('ADMIN'), async (req, re
   }
 });
 
+router.put('/:id', authenticate, authorize('ADMIN'), async (req, res, next) => {
+  try {
+    const schema = z.object({
+      name: z.string().min(2).optional(),
+      category: z.string().min(2).optional(),
+      condition: z.enum(['EXCELLENT', 'GOOD', 'FAIR', 'DAMAGED', 'OUT_OF_SERVICE']).optional(),
+      location: z.string().optional(),
+      notes: z.string().optional(),
+    });
+    const data = schema.parse(req.body);
+    const equipment = await prisma.equipment.update({
+      where: { id: req.params.id },
+      data,
+    });
+    res.json({ equipment });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id', authenticate, authorize('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.equipment.delete({ where: { id: req.params.id } });
+    res.json({ message: 'Equipment removed' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;

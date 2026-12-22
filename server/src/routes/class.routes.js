@@ -150,4 +150,17 @@ router.post('/appointments', authenticate, authorize('TRAINER', 'MEMBER'), async
   }
 });
 
+router.patch('/appointments/:id', authenticate, authorize('TRAINER', 'MEMBER'), async (req, res, next) => {
+  try {
+    const { status } = z.object({ status: z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']) }).parse(req.body);
+    const appointment = await prisma.trainingAppointment.update({
+      where: { id: req.params.id },
+      data: { status },
+    });
+    res.json({ appointment });
+  } catch (err) {
+    next(err);
+  }
+});
+
 export default router;
