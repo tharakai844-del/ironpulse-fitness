@@ -74,7 +74,8 @@ export default function Navbar() {
         <button
           onClick={() => setOpen(!open)}
           className="rounded-lg p-2 text-zinc-300 hover:bg-zinc-800 lg:hidden"
-          aria-label="Toggle Menu"
+          aria-label="Toggle navigation menu"
+          aria-expanded={open}
         >
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
