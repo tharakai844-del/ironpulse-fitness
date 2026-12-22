@@ -33,6 +33,8 @@ export default function AdminPortal() {
   // Form states
   const [showAddMember, setShowAddMember] = useState(false);
   const [newMember, setNewMember] = useState({ firstName: '', lastName: '', email: '', phone: '', planId: '' });
+  const [editingMember, setEditingMember] = useState(null);
+  const [renewPlanId, setRenewPlanId] = useState('');
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [newStaff, setNewStaff] = useState({ firstName: '', lastName: '', email: '', role: 'TRAINER', specialty: 'Strength & Conditioning' });
   const [newExpense, setNewExpense] = useState({ title: '', category: 'MAINTENANCE', amount: '' });
@@ -99,6 +101,28 @@ export default function AdminPortal() {
       loadAll();
     } catch {
       notify('Failed to update member status');
+    }
+  };
+
+  const handleSaveMemberEdit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.put(`/members/${editingMember.id}`, {
+        firstName: editingMember.firstName,
+        lastName: editingMember.lastName,
+        phone: editingMember.phone,
+        fitnessGoal: editingMember.fitnessGoal,
+        assignedTrainerId: editingMember.assignedTrainerId || null,
+      });
+      if (renewPlanId) {
+        await api.post('/memberships/subscriptions/renew', { memberId: editingMember.id, planId: renewPlanId });
+      }
+      setEditingMember(null);
+      setRenewPlanId('');
+      notify('Member updated successfully');
+      loadAll();
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update member');
     }
   };
 
@@ -265,6 +289,28 @@ export default function AdminPortal() {
             </form>
           )}
 
+          {editingMember && (
+            <form onSubmit={handleSaveMemberEdit} className="grid gap-3 rounded-xl border border-red-600/40 bg-zinc-900 p-4 sm:grid-cols-6">
+              <input required placeholder="First Name" value={editingMember.firstName} onChange={(e) => setEditingMember({ ...editingMember, firstName: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <input required placeholder="Last Name" value={editingMember.lastName} onChange={(e) => setEditingMember({ ...editingMember, lastName: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <input placeholder="Fitness Goal" value={editingMember.fitnessGoal} onChange={(e) => setEditingMember({ ...editingMember, fitnessGoal: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <select value={editingMember.assignedTrainerId} onChange={(e) => setEditingMember({ ...editingMember, assignedTrainerId: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white">
+                <option value="">No Trainer</option>
+                {staff.filter((s) => s.trainerProfile).map((t) => (
+                  <option key={t.trainerProfile.id} value={t.trainerProfile.id}>{t.firstName} {t.lastName}</option>
+                ))}
+              </select>
+              <select value={renewPlanId} onChange={(e) => setRenewPlanId(e.target.value)} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white">
+                <option value="">Renew Plan (Optional)</option>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <div className="flex gap-2">
+                <button type="submit" className="flex-1 rounded bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Save</button>
+                <button type="button" onClick={() => setEditingMember(null)} className="rounded border border-zinc-700 px-3 py-2 text-xs text-zinc-300">Cancel</button>
+              </div>
+            </form>
+          )}
+
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
@@ -292,9 +338,26 @@ export default function AdminPortal() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => toggleMemberActive(m)} className="rounded border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:border-red-500">
-                        {m.user.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() =>
+                            setEditingMember({
+                              id: m.id,
+                              firstName: m.user.firstName,
+                              lastName: m.user.lastName,
+                              phone: m.user.phone || '',
+                              fitnessGoal: m.fitnessGoal || '',
+                              assignedTrainerId: m.assignedTrainerId || '',
+                            })
+                          }
+                          className="rounded border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:border-red-500"
+                        >
+                          Edit
+                        </button>
+                        <button onClick={() => toggleMemberActive(m)} className="rounded border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:border-red-500">
+                          {m.user.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -323,6 +386,28 @@ export default function AdminPortal() {
               <button type="submit" className="rounded bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700">Create Staff</button>
             </form>
           )}
+          {editingMember && (
+            <form onSubmit={handleSaveMemberEdit} className="grid gap-3 rounded-xl border border-red-600/40 bg-zinc-900 p-4 sm:grid-cols-6">
+              <input required placeholder="First Name" value={editingMember.firstName} onChange={(e) => setEditingMember({ ...editingMember, firstName: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <input required placeholder="Last Name" value={editingMember.lastName} onChange={(e) => setEditingMember({ ...editingMember, lastName: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <input placeholder="Fitness Goal" value={editingMember.fitnessGoal} onChange={(e) => setEditingMember({ ...editingMember, fitnessGoal: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white" />
+              <select value={editingMember.assignedTrainerId} onChange={(e) => setEditingMember({ ...editingMember, assignedTrainerId: e.target.value })} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white">
+                <option value="">No Trainer</option>
+                {staff.filter((s) => s.trainerProfile).map((t) => (
+                  <option key={t.trainerProfile.id} value={t.trainerProfile.id}>{t.firstName} {t.lastName}</option>
+                ))}
+              </select>
+              <select value={renewPlanId} onChange={(e) => setRenewPlanId(e.target.value)} className="rounded border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white">
+                <option value="">Renew Plan (Optional)</option>
+                {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <div className="flex gap-2">
+                <button type="submit" className="flex-1 rounded bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Save</button>
+                <button type="button" onClick={() => setEditingMember(null)} className="rounded border border-zinc-700 px-3 py-2 text-xs text-zinc-300">Cancel</button>
+              </div>
+            </form>
+          )}
+
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
