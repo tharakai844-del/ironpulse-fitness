@@ -151,6 +151,16 @@ router.post('/expenses', authenticate, authorize('ADMIN'), async (req, res, next
   }
 });
 
+router.delete('/expenses/:id', authenticate, authorize('ADMIN'), async (req, res, next) => {
+  try {
+    await prisma.expense.delete({ where: { id: req.params.id } });
+    await logAudit({ userId: req.user.id, action: 'DELETE_EXPENSE', entity: 'Expense', entityId: req.params.id, ipAddress: req.ip });
+    res.json({ message: 'Expense deleted' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ADMIN ONLY: CSV Export of Financial Report
 router.get('/reports/csv', authenticate, authorize('ADMIN'), async (req, res, next) => {
   try {

@@ -120,6 +120,41 @@ router.get('/inquiries', authenticate, authorize('ADMIN', 'RECEPTIONIST'), async
   }
 });
 
+router.patch('/inquiries/:id', authenticate, authorize('ADMIN', 'RECEPTIONIST'), async (req, res, next) => {
+  try {
+    const { status } = z.object({ status: z.enum(['NEW', 'CONTACTED', 'SCHEDULED_TOUR', 'CONVERTED', 'CLOSED']) }).parse(req.body);
+    const inquiry = await prisma.inquiry.update({ where: { id: req.params.id }, data: { status } });
+    res.json({ inquiry });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/notifications/:id/read', authenticate, async (req, res, next) => {
+  try {
+    const notification = await prisma.notification.updateMany({
+      where: { id: req.params.id, userId: req.user.id },
+      data: { isRead: true },
+    });
+    res.json({ notification });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/audit-logs', authenticate, authorize('ADMIN'), async (req, res, next) => {
+  try {
+    const logs = await prisma.auditLog.findMany({
+      include: { user: { select: { email: true, firstName: true, lastName: true, role: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    res.json({ logs });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Admin: Website Content Management
 router.put('/content/:key', authenticate, authorize('ADMIN'), async (req, res, next) => {
   try {

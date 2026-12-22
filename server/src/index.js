@@ -16,6 +16,7 @@ import classRoutes from './routes/class.routes.js';
 import workoutRoutes from './routes/workout.routes.js';
 import equipmentRoutes from './routes/equipment.routes.js';
 import communicationRoutes from './routes/communication.routes.js';
+import uploadRoutes from './routes/upload.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 dotenv.config();
@@ -56,6 +57,7 @@ app.use('/api/classes', classRoutes);
 app.use('/api/workouts', workoutRoutes);
 app.use('/api/equipment', equipmentRoutes);
 app.use('/api/comm', communicationRoutes);
+app.use('/api/uploads', uploadRoutes);
 
 app.use(errorHandler);
 
