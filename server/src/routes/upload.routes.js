@@ -34,10 +34,25 @@ const upload = multer({
   },
 });
 
+const hasValidImageMagicBytes = (filePath) => {
+  const fd = fs.openSync(filePath, 'r');
+  const buf = Buffer.alloc(12);
+  fs.readSync(fd, buf, 0, 12, 0);
+  fs.closeSync(fd);
+  const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isWebp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  return isJpeg || isPng || isWebp;
+};
+
 // Upload user profile photo (Member, Trainer, Staff, Admin)
 router.post('/profile-photo', authenticate, upload.single('image'), async (req, res, next) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No image file provided' });
+    if (!hasValidImageMagicBytes(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ message: 'Invalid image file content' });
+    }
     const avatarUrl = `/api/uploads/file/${req.file.filename}`;
     await prisma.user.update({
       where: { id: req.user.id },

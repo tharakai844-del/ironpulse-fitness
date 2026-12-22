@@ -100,6 +100,20 @@ export default function MemberPortal() {
       });
   };
 
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('image', file);
+    try {
+      await api.post('/uploads/profile-photo', formData);
+      notify('Profile photo updated');
+      loadAll();
+    } catch (err) {
+      notify(err.response?.data?.message || 'Photo upload failed');
+    }
+  };
+
   const activeSub = cardData?.member?.subscriptions?.[0];
 
   return (
@@ -124,6 +138,12 @@ export default function MemberPortal() {
               {activeSub?.endDate && (
                 <p className="text-zinc-300">Expires: {new Date(activeSub.endDate).toLocaleDateString()}</p>
               )}
+              <div className="pt-2">
+                <label className="inline-block cursor-pointer rounded border border-zinc-700 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-red-500">
+                  Upload Profile Photo
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoUpload} className="hidden" />
+                </label>
+              </div>
             </div>
           </div>
 
